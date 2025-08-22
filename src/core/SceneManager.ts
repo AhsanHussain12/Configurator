@@ -1,4 +1,4 @@
-import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight,CubeTexture } from "@babylonjs/core";
+import { Engine, Scene, ArcRotateCamera, Vector3, HemisphericLight, DirectionalLight,CubeTexture, HDRCubeTexture } from "@babylonjs/core";
 import { Loader } from "./Loader";
 import { FileManager } from "./FileManager";
 import { TextureManager } from "./TextureManager";
@@ -38,8 +38,8 @@ export class SceneManager{
         // initialise the scene
         this.scene = new Scene(this.engine);
 
-        // Create camera
-        this.camera = new ArcRotateCamera("camera", -Math.PI / 2, Math.PI / 2.5, 10, Vector3.Zero(), this.scene);
+        // Create cameragive
+        this.camera = this.getCamera(this.scene) 
         this.camera.attachControl(canvas, true);
 
         // Add lights
@@ -49,10 +49,11 @@ export class SceneManager{
         const dirLight = new DirectionalLight("dirLight", new Vector3(-1, -2, -1), this.scene);
         dirLight.intensity = 0.8;
 
-        const hdrTexture = CubeTexture.CreateFromPrefilteredData("https://playground.babylonjs.com/textures/environment.env",this.scene);
-        this.scene.environmentTexture = hdrTexture;
-        this.scene.environmentIntensity = 1.2; // Sketchfab style reflections
-        this.scene.clearColor = new Color4(1, 1, 1, 1);
+        // --- HDRI Environment ---
+        this.initHDRI(this.scene);
+      
+
+
         // Start render loop
         this.startRenderLoop();
         //attach windowResize Listner
@@ -86,6 +87,35 @@ export class SceneManager{
         window.removeEventListener("resize", () => this.engine.resize());
     }
 
+    initHDRI(scene: Scene) {
+        const hdrTexture = new HDRCubeTexture("/HDRI/qwantani_late_afternoon_puresky_4k.hdr", scene, 512, false, true);
+        scene.environmentTexture = hdrTexture;
+        scene.environmentIntensity = 1.2; // Sketchfab style reflections
+        
+        // Create skybox with correct parameters
+        const skybox = scene.createDefaultSkybox(hdrTexture, true, 5000, 0.0, true);
+        
+        // Ensure skybox renders behind everything
+        if (skybox) {
+            skybox.renderingGroupId = 0; // Render first (background)
+            skybox.infiniteDistance = true; // Always at infinite distance
+        }
+    }
+
+    getCamera(scene:Scene){
+        const camera = new ArcRotateCamera("camera", Math.PI / 2, Math.PI / 4, 10, Vector3.Zero(), scene);
+        camera.lowerRadiusLimit = 0.01;
+        camera.upperRadiusLimit = 1000;
+        camera.minZ = 0.01; // Smaller near clipping plane
+        camera.maxZ = 10000; 
+        camera.allowUpsideDown = true;
+        camera.panningSensibility = 50;
+        camera.inertialRadiusOffset = 0.1;
+        camera.useAutoRotationBehavior = false;
+        camera.wheelDeltaPercentage = 0.01;
+        
+        return camera;
+    }
     // Camera helpers to align with view controls
     setView(direction: "front"|"back"|"left"|"right"|"top"|"bottom"){ 
         const radius = this.camera.radius;
@@ -103,18 +133,54 @@ export class SceneManager{
     // Focus the camera to fit loaded meshes
     private focusCameraOnMeshes(meshes: Mesh[]) {
         if (meshes.length === 0) return;
+    
+        // Calculate world bounding box for all meshes
         const min = new Vector3(Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY, Number.POSITIVE_INFINITY);
         const max = new Vector3(Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY, Number.NEGATIVE_INFINITY);
-        for (const m of meshes) {
-            const b = m.getBoundingInfo().boundingBox;
-            min.minimizeInPlace(b.minimumWorld);
-            max.maximizeInPlace(b.maximumWorld);
+        
+        for (const mesh of meshes) {
+            const boundingInfo = mesh.getBoundingInfo();
+            min.minimizeInPlace(boundingInfo.boundingBox.minimumWorld);
+            max.maximizeInPlace(boundingInfo.boundingBox.maximumWorld);
         }
+    
+        // Calculate bounding box center and size
         const size = max.subtract(min);
         const center = min.add(size.scale(0.5));
-        const radius = Math.max(size.x, size.y, size.z) * 1.5;
-        this.camera.radius = Math.max(radius, 1);
+        
+        // Calculate the bounding sphere radius (half the diagonal)
+        const boundingSphereRadius = size.length() * 0.5;
+        
+        // Handle edge case of zero-size model
+        if (boundingSphereRadius === 0) {
+            console.warn("Model has zero size, using default camera position");
+            this.camera.radius = 5;
+            this.camera.setTarget(Vector3.Zero());
+            return;
+        }
+    
+        // Set camera distance: bounding sphere radius + fixed offset (3-5 meters)
+        const fixedOffset = 4; // meters away from the model surface
+        const targetRadius = boundingSphereRadius + fixedOffset;
+        
+        // Set minimum radius to prevent getting inside the model
+        const minRadius = boundingSphereRadius * 0.2;
+        const maxRadius = boundingSphereRadius * 20; // Allow zooming out significantly
+        
+        // Apply the calculated radius
+        this.camera.radius = Math.max(targetRadius, minRadius);
+        
+        // Set the camera target to the center of the bounding box
         this.camera.setTarget(center);
+        
+        // Set interaction limits
+        this.camera.lowerRadiusLimit = minRadius;
+        this.camera.upperRadiusLimit = maxRadius;
+        
+        // Debug logging
+        console.log(`Model size: ${size.toString()}`);
+        console.log(`Bounding sphere radius: ${boundingSphereRadius.toFixed(2)}`);
+        console.log(`Camera distance: ${this.camera.radius.toFixed(2)}`);
     }
 
     // UI actions bridging to managers

@@ -8,10 +8,13 @@ export class PreviewManager {
   private originalMaterials = new Map<Mesh, StandardMaterial>();
   private wireframeMaterial: StandardMaterial | null = null;
   private vertexVisualizer: VertexNormalsVisualizer;
+  private MatCapTexture:any;
 
   constructor(scene: Scene) {
     this.scene = scene;
-	this.vertexVisualizer = new VertexNormalsVisualizer(scene);
+	  this.vertexVisualizer = new VertexNormalsVisualizer(scene);
+    this.MatCapTexture = `/Matcaps/1024/28292A_D3DAE5_A3ACB8_818183.png`
+    console.log(this.MatCapTexture)
   }
 
 
@@ -164,16 +167,23 @@ export class PreviewManager {
 
   // --- Matcap Preview ---
   setMatcap(meshes: Mesh[], enabled: boolean) {
-    // if (enabled) {
-    //   const matcap = new Texture("https://assets.babylonjs.com/textures/matcap.png", this.scene);
-    //   matcap.coordinatesMode = Texture.SPHERICAL_MODE;
-    //   this.applyClonedMaterial(meshes, (mat) => {
-    //     mat.reflectionTexture = matcap;
-    //     mat.diffuseColor = Color3.White();
-    //   });
-    // } else {
-    //   this.disposeClones();
-    // }
+    this.restoreOriginalMaterials(); // reset first
+
+    if(enabled){
+
+      if(this.originalMaterials.size === 0) {
+        this.saveOriginalMaterials(meshes);
+      }
+
+      const rootMesh = meshes[0];
+      meshes.forEach(mesh => {
+        if (mesh !== rootMesh) this.applyMatcap(mesh, this.scene);
+      });
+    }
+    else{
+      console.log("restoring original materials");
+      this.restoreOriginalMaterials();
+    }
   }
 
   private saveOriginalMaterials(meshes: Mesh[]) {
@@ -196,8 +206,6 @@ export class PreviewManager {
 	});
 	// this.originalMaterials.clear();
   }
-
-
 
   private applyNormalMap(mesh: Mesh, scene: Scene) {
     if (!mesh.material) return;
@@ -294,20 +302,72 @@ export class PreviewManager {
     mesh.material = shaderMaterial;
   }
 
-  private applyMatcap(mesh:Mesh, scene:Scene){
-    const matcapTexture = new Texture("matcap.png", scene);
-    const shaderMaterial = new ShaderMaterial("matcap", scene, {
-        vertex: "matcap",   // vertex shader name
-        fragment: "matcap", // fragment shader name
-      }, {
-          attributes: ["position", "normal"],
-          uniforms: ["worldViewProjection", "matcapTexture"]
-      });
-    
-    shaderMaterial.setTexture("matcapTexture", matcapTexture);
-    mesh.material = shaderMaterial;
-  }
+//   private applyMatcap(mesh: Mesh, scene: Scene) {
+//     // Create a standard material
+//     const mat = new StandardMaterial("matcapMat", scene);
 
+//     // Assign your matcap texture to the diffuse texture (simple mapping)
+//     mat.diffuseTexture = new Texture(this.MatCapTexture, scene);
+
+//     // Optional: make it fully emissive so it looks like a matcap
+//     mat.emissiveTexture = new Texture(this.MatCapTexture, scene);
+//     mat.diffuseColor.set(0, 0, 0);  // remove base color influence
+
+//     // Apply material to mesh
+//     mesh.material = mat;
+// }
+private applyMatcap(mesh: Mesh, scene: Scene) {
+  // Define the vertex shader first
+  Effect.ShadersStore["matcapVertexShader"] = `
+      attribute vec3 position;
+      attribute vec3 normal;
+      uniform mat4 worldViewProjection;
+      uniform mat4 world;
+      varying vec2 vMatcapUV;
+      
+      void main(void) {
+          gl_Position = worldViewProjection * vec4(position, 1.0);
+          
+          // Transform normal to view space
+          vec3 worldNormal = normalize((world * vec4(normal, 0.0)).xyz);
+          
+          // Calculate matcap UV coordinates from view-space normal
+          vec3 viewNormal = normalize(worldNormal);
+          vMatcapUV = viewNormal.xy * 0.5 + 0.5;
+      }
+  `;
+
+  // Define the fragment shader
+  Effect.ShadersStore["matcapFragmentShader"] = `
+      precision mediump float;
+      varying vec2 vMatcapUV;
+      uniform sampler2D matcapTexture;
+      
+      void main(void) {
+          vec4 matcapColor = texture2D(matcapTexture, vMatcapUV);
+          gl_FragColor = matcapColor;
+      }
+  `;
+
+  // Create the matcap texture
+  const matcapTexture = new Texture(this.MatCapTexture, scene);
+  
+  // Create the shader material
+  const shaderMaterial = new ShaderMaterial("matcap", scene, {
+      vertex: "matcap",
+      fragment: "matcap"
+  }, {
+      attributes: ["position", "normal"],
+      uniforms: ["worldViewProjection", "world"],
+      samplers: ["matcapTexture"]
+  });
+  
+  // Set the texture
+  shaderMaterial.setTexture("matcapTexture", matcapTexture);
+  
+  // Apply the material to the mesh
+  mesh.material = shaderMaterial;
+}
   private applyMetalnessPreview(mesh: Mesh, scene: Scene) {
 
     const pbr = mesh.material as PBRMaterial;
