@@ -16,8 +16,10 @@ export class Loader {
 
 	// Load model by main URL, intercepting plugin URL requests to blob URLs
 	async loadModel(mainKey: string, fileMap: FileMap): Promise<void> {
+		console.log('[Loader] loadModel called with mainKey:', mainKey, 'fileMap:', fileMap);
 		const main = fileMap.get(mainKey);
 		if (!main) {
+			console.error('[Loader] Main model file not found in map for key:', mainKey);
 			this.onError?.("Main model file not found in map.");
 			return;
 		}
@@ -58,20 +60,23 @@ export class Loader {
         });
 
 		try {
+			console.log('[Loader] Loading model file:', main.file);
 			// Load from the actual File object so Babylon reads correct bytes and infers plugin from name
 			const container: AssetContainer = await SceneLoader.LoadAssetContainerAsync(
 				"",
 				main.file,
 				this.scene
 			);
+			console.log('[Loader] Model loaded, container:', container);
 			container.addAllToScene();
 			const meshes = container.meshes.filter((m: any) => m && m.name);
 			const materials = container.materials;
 			const animationGroups = container.animationGroups;
-
+			console.log('[Loader] Meshes:', meshes, 'Materials:', materials, 'AnimationGroups:', animationGroups);
 			const flags: TextureFlags = this.scanTextureFlags(materials);
 			this.onModelLoaded?.(flags, { meshes: meshes as any, materials, animationGroups });
 		} catch (err) {
+			console.error('[Loader] Failed to load model:', err);
 			this.onError?.("Failed to load model: " + (err as Error).message);
 			throw err;
 		} finally {

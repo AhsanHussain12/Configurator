@@ -1,69 +1,32 @@
-# React + TypeScript + Vite
+# 🟦 Normal Maps in 3D Graphics
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## 📌 What is a Normal Map?
+A **normal map** is a type of **texture** used in 3D graphics to simulate surface detail (bumps, wrinkles, grooves, scratches, etc.) **without increasing geometry complexity**.  
 
-Currently, two official plugins are available:
+Instead of storing height or color, it stores **surface normals** in **RGB values**:
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Babel](https://babeljs.io/) for Fast Refresh
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/) for Fast Refresh
+each RGB Pixel corresponds to a Normal in X,Y,Z direction
+- **R (Red)** → X direction of the normal  
+- **G (Green)** → Y direction of the normal  
+- **B (Blue)** → Z direction of the normal  
 
-## Expanding the ESLint configuration
+Each pixel in the normal map represents a **fake surface orientation** that the renderer uses during **lighting calculations**.
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+---
 
-```js
-export default tseslint.config([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+## 🧠 How Does It Work?
+Normally, lighting (like diffuse and specular reflection) depends on the **surface normal** of a polygon.  
 
-      // Remove tseslint.configs.recommended and replace with this
-      ...tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      ...tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      ...tseslint.configs.stylisticTypeChecked,
+With a **normal map**:
+- The engine reads the RGB values from the texture.  
+- It interprets them as a **new local normal vector** for that pixel.  
+- Lighting is calculated using this modified normal → simulating **tiny surface details**.  
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+👉 This means a **flat plane** can look like it has **deep cracks or bumps**, but it's still just 2 triangles.
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+---
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
-
-export default tseslint.config([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
-```
+## 🎨 Example
+- A brick wall can be a **simple flat rectangle**.  
+- By applying a **normal map**, light interacts as if every brick and groove has real depth.  
+- This saves performance compared to modeling every single brick.

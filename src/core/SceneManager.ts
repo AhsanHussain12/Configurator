@@ -64,9 +64,9 @@ export class SceneManager{
         this.textureManager = new TextureManager(this.scene);
         this.previewManager = new PreviewManager(this.scene);
         this.animationController = new AnimationController();
-
         // Wire loader callbacks to capture scene data
         this.loader.onModelLoaded = (flags, info) => {
+            console.log('[SceneManager] onModelLoaded', { flags, info });
             this.meshList = info.meshes as Mesh[];
             this.textureFlags = flags;
             this.animationController.attach(info.animationGroups);
@@ -146,30 +146,36 @@ export class SceneManager{
     }
 
     toggleWireframe(enabled: boolean){
-        console.log("toggleWireframe", enabled);
+        console.log('[SceneManager] toggleWireframe', enabled, this.meshList);
         this.previewManager.toggleWireframe(this.meshList, enabled);
     }
 
     toggleUVChecker(enabled: boolean){
+        console.log('[SceneManager] toggleUVChecker', enabled, this.meshList);
         this.previewManager.setUVChecker(this.meshList, enabled);
     }
 
     toggleNormal(enabled: boolean){
+        console.log('[SceneManager] toggleNormal', enabled, this.meshList);
         this.previewManager.setNormalPreview(this.meshList, enabled);
     }
 
     toggleRoughness(enabled: boolean){
+        console.log('[SceneManager] toggleRoughness', enabled, this.meshList);
         this.previewManager.setRoughnessPreview(this.meshList, enabled);
     }
 
     toggleMetalness(enabled: boolean){
+        console.log('[SceneManager] toggleMetalness', enabled, this.meshList);
         this.previewManager.setMetalnessPreview(this.meshList, enabled);
     }
 
     toggleMatcap(enabled: boolean){
+        console.log('[SceneManager] toggleMatcap', enabled, this.meshList);
         this.previewManager.setMatcap(this.meshList, enabled);
     }
     toggleVertexNormals(enabled: boolean){
+        console.log('[SceneManager] toggleVertexNormals', enabled, this.meshList);
         this.previewManager.toggleVertexNormals(this.meshList, enabled);
     }
 

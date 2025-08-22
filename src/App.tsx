@@ -40,6 +40,7 @@ function App() {
               await sceneManagerRef.current?.ingestDroppedFolder(dt)
             } catch (e: any) {
               setLoading(false)
+              console.error('Error in onDrop:', e);
               setToast(e?.message || 'Failed to load dropped content')
             }
           }}
@@ -49,6 +50,7 @@ function App() {
               await sceneManagerRef.current?.ingestPickedFiles(files)
             } catch (e: any) {
               setLoading(false)
+              console.error('Error in onPickFolder:', e);
               setToast(e?.message || 'Failed to load folder')
             }
           }}
@@ -58,6 +60,7 @@ function App() {
               await sceneManagerRef.current?.ingestPickedFiles(files)
             } catch (e: any) {
               setLoading(false)
+              console.error('Error in onPickFiles:', e);
               setToast(e?.message || 'Failed to load files')
             }
           }}
@@ -99,7 +102,7 @@ function App() {
         </>
       )}
 
-      <ToastPopup message={toast} onClose={() => setToast(null)} />
+      <ToastPopup message={toast} onClose={() => { console.log('Toast closed'); setToast(null); }} />
     </>
   )
 }
